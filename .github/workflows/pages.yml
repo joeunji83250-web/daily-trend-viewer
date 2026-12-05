@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "23 * * * *"  # 매시 23분 (UTC 기준, 실제 실행은 몇 분 지연될 수 있음)
+    - cron: "0 22 * * *"  # 매일 22:00 UTC = 한국 시간 오전 7:00 (GitHub 사정으로 실제 실행은 다소 늦어질 수 있음)
   workflow_dispatch:
 
 permissions:
@@ -27,6 +27,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: 데이터 수집 및 정적 사이트 생성
         run: python3 collect.py _site
+        env:
+          # 수집이 실패한 항목은 "내" 사이트의 이전 데이터를 재사용 (원본 사이트 X)
+          PAGES_BASE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

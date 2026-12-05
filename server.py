@@ -34,20 +34,15 @@ _img_lock = threading.Lock()
 IMG_CACHE_MAX = 600
 
 # ---------------------------------------------------------------- 유튜브
-# 카테고리 → 유튜브 검색어 매핑
+# 카테고리 → 유튜브 검색어 목록 (카테고리마다 3~5개, 결과를 합쳐 조회수순으로 보여줍니다)
 CATEGORIES = {
-    "먹방": "먹방",
-    "뷰티/패션": "뷰티 메이크업 패션",
-    "브이로그": "브이로그",
-    "예능/코미디": "예능 웃긴 영상",
-    "영화/드라마": "영화 드라마 리뷰",
-    "테크/IT": "테크 리뷰",
-    "지식/교육": "지식 교양",
-    "여행": "여행",
-    "동물": "강아지 고양이",
+    "릴스크리에이터": ["릴스 만드는 법", "인스타 릴스 꿀팁", "릴스 편집 방법", "인스타그램 알고리즘", "릴스 조회수 올리는 법"],
+    "리빙육아": ["살림 브이로그", "육아 살림 꿀팁", "아이방 정리 수납", "주방 정리 수납", "육아템 추천"],
+    "다이소템": ["다이소 추천템", "다이소 신상", "다이소 꿀템", "다이소 수납템", "다이소 살림템"],
 }
-# "전체" 탭은 아래 카테고리들을 합쳐 조회수순으로 재정렬
-ALL_MERGE = ["먹방", "브이로그", "예능/코미디", "뷰티/패션", "영화/드라마", "여행"]
+# "전체" 탭은 각 카테고리의 앞쪽 검색어들을 합쳐 조회수순으로 재정렬
+ALL_MERGE = ["릴스크리에이터", "리빙육아", "다이소템"]
+ALL_MERGE_PER_CATEGORY = 2
 
 # 검색 필터 protobuf: 업로드 날짜 (2=오늘, 3=이번 주, 4=이번 달)
 PERIOD_CODE = {"day": 2, "week": 3, "month": 4}
@@ -64,8 +59,8 @@ PERIOD_EXCLUDE = {
 IG_APP_ID = "936619743392459"  # instagram.com 웹이 쓰는 공개 앱 ID
 ACCOUNTS_FILE = os.path.join(BASE_DIR, "reels_accounts.json")
 DEFAULT_IG_ACCOUNTS = [
-    "openai", "runwayapp", "pika_labs", "lumalabsai", "midjourney",
-    "klingai_official", "heygen_official", "higgsfield.ai", "googledeepmind",
+    # 리빙·육아 벤치마킹 계정 (화면에서 자유롭게 추가/삭제 가능)
+    "bom_seoha_", "dear.sia_mom",
 ]
 
 # ---------------------------------------------------------------- X (트위터)
@@ -255,16 +250,21 @@ def merge_yt_searches(queries, period, shorts):
     return merged
 
 
+def _as_list(q):
+    """카테고리 검색어는 문자열 1개 또는 여러 개(리스트) 모두 허용"""
+    return list(q) if isinstance(q, (list, tuple)) else [q]
+
+
 def get_videos(category: str, period: str, shorts: bool, force: bool, enrich: bool = False, query: str = ""):
     def fetch():
         if query:
             queries = [query]
         elif category == "전체":
-            queries = [CATEGORIES[c] for c in ALL_MERGE]
+            queries = [q for c in ALL_MERGE for q in _as_list(CATEGORIES[c])[:ALL_MERGE_PER_CATEGORY]]
         elif category == "AI":
             queries = AI_YT_QUERIES
         else:
-            queries = [CATEGORIES.get(category, category)]
+            queries = _as_list(CATEGORIES.get(category, category))
         vids = merge_yt_searches(queries, period, shorts)
         if enrich:
             enrich_likes(vids)

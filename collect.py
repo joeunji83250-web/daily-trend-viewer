@@ -21,6 +21,9 @@ PERIODS = ("day", "week", "month")
 IMG_LIMIT = 400  # 스냅샷당 내려받는 썸네일 최대 개수
 # 수집이 실패(0개)한 소스는 이전 배포 스냅샷을 재사용합니다
 PAGES_BASE = os.environ.get("PAGES_BASE", "https://lmorejh.github.io/daily-trend-viewer/")
+# 릴스 수집이 실패했을 때 예전 시드(원작자의 AI 계정 릴스)를 대신 보여줄지 여부.
+# 지금은 꺼둠 → 수집이 안 되면 릴스 탭을 비워둡니다.
+USE_REELS_FALLBACK = False
 
 # static_shim.js의 SLUG와 반드시 일치해야 합니다 (파일명에 쓸 영문 슬러그)
 CATEGORY_SLUGS = {
@@ -149,8 +152,9 @@ def main():
     reels, accounts, fetched = server.get_reels(False)
     reels = reels[:80]
     n = download_images(reels, "thumbnail")
-    data = carry_forward("reels.json", "reels",
-                         {"reels": reels, "accounts": accounts, "fetchedAt": fetched})
+    data = {"reels": reels, "accounts": accounts, "fetchedAt": fetched}
+    if USE_REELS_FALLBACK:
+        data = carry_forward("reels.json", "reels", data)
     write_json("reels.json", data)
     print("릴스: %d개 (썸네일 %d개)" % (len(data["reels"]), n))
 

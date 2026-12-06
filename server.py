@@ -255,6 +255,32 @@ def _as_list(q):
     return list(q) if isinstance(q, (list, tuple)) else [q]
 
 
+# ---- 광고·홍보 영상 거르기 (@among._.3 분석 규칙)
+# 조회수 100만 이상인데 좋아요가 조회수의 0.1% 미만이면 광고로 보고 제외합니다.
+AD_MIN_VIEWS = 1_000_000
+AD_LIKE_RATIO = 0.001
+# 카테고리 목록에서 조회수가 너무 낮은 영상(쿠팡 홍보 채널 등)은 뺍니다. 검색 결과에는 적용 안 함.
+MIN_VIEWS = {"day": 0, "week": 100, "month": 300}
+
+
+def drop_ads(vids, period: str, is_search: bool):
+    big = [v for v in vids if v["views"] >= AD_MIN_VIEWS]
+    if big:
+        enrich_likes(big, limit=len(big))  # 100만 이상 영상만 좋아요 조회 (몇 개뿐이라 빠름)
+    out = []
+    for v in vids:
+        if v["views"] >= AD_MIN_VIEWS:
+            likes = v.get("likes") or 0
+            if likes and likes < v["views"] * AD_LIKE_RATIO:
+                continue  # 광고로 판단해 제외
+            if not likes:
+                v["likesUnknown"] = True  # 좋아요 숨김/조회 실패 → 판단 보류(남겨둠)
+        if not is_search and v["views"] < MIN_VIEWS.get(period, 0):
+            continue
+        out.append(v)
+    return out
+
+
 def get_videos(category: str, period: str, shorts: bool, force: bool, enrich: bool = False, query: str = ""):
     def fetch():
         if query:
@@ -266,6 +292,8 @@ def get_videos(category: str, period: str, shorts: bool, force: bool, enrich: bo
         else:
             queries = _as_list(CATEGORIES.get(category, category))
         vids = merge_yt_searches(queries, period, shorts)
+        if category != "AI":
+            vids = drop_ads(vids, period, bool(query))
         if enrich:
             enrich_likes(vids)
         return vids
